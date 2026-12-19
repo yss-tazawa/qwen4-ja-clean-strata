@@ -5,13 +5,13 @@ Qwen4-35B-A3B ja-clean（Skillbridge / satost112）の公式 GGUF と、その H
 - 対象モデル: `satost112/Qwen4-35B-A3B-ja-clean-GGUF` の **IQ4_XS / IQ3_M**
 - Heretic 派生: `OS-Software/Qwen4-35B-A3B-ja-clean-Uncensored-Heretic-GGUF` の **UD-IQ4_XS / GSQ-RCO-IQ3_XXS**
 - 画像入力: Qwen4 の vision tower は ja-clean でも無変更。profile の `"vision"` セクション（mmproj = Qwen4 の `mmproj-Qwen4-35B-A3B-BF16.gguf`）と `--vision` で画像を読めます（CPU の `strata-vision.exe` で動作）
-- 実行環境の実測: Windows 11、RTX 3060 12GB、i9-9900K、RAM 64GB、Strata control 0.1.82、エンジン 0.1.79
+- 実行環境の実測: Windows 11、RTX 3060 12GB（メイン計測）／ RTX 2070 SUPER 8GB（8GB 再計測）、i9-9900K、RAM 64GB、Strata control 0.1.82、エンジン 0.1.79
 
 > 本リポジトリは **非公式** です。Skillbridge / satost112、OS-Software、Qwen、Strata の公認ではありません。
 
 ## English summary
 
-Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prompt-lookup drafting, sampling 0.7/0.8/20 + presence_penalty 0.7, image input), and benchmark results for running Skillbridge's **Qwen4-35B-A3B ja-clean** GGUF (IQ4_XS / IQ3_M) and the OS-Software **ja-clean Uncensored-Heretic** GGUF (UD-IQ4_XS / GSQ-RCO-IQ3_XXS) on Strata's Qwen4 engine 0.1.79. On RTX 3060 12GB we measured up to ~1,930 tok/s prefill and ~98 tok/s decode at 160k–357k-token contexts. With the profile defaults `temperature 0.7 / top_p 0.8 / top_k 20 / presence_penalty 0.7`, content outputs had no punctuation/bracket space-mixing across all 4 models (120 sampled outputs). Converted packs are planned for Hugging Face (see below); see `docs/benchmarks.md` for full numbers and settings.
+Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prompt-lookup drafting, sampling 0.7/0.8/20 + presence_penalty 0.7, image input), and benchmark results for running Skillbridge's **Qwen4-35B-A3B ja-clean** GGUF (IQ4_XS / IQ3_M) and the OS-Software **ja-clean Uncensored-Heretic** GGUF (UD-IQ4_XS / GSQ-RCO-IQ3_XXS) on Strata's Qwen4 engine 0.1.79. On RTX 3060 12GB we measured up to ~1,930 tok/s prefill and ~98 tok/s decode at 160k–357k-token contexts; on RTX 2070 SUPER 8GB (same 1M profiles), 8k-prompt prefill reached ~994 tok/s (ja-clean IQ3_M) and decode ~50–57 tok/s across all four models. With the profile defaults `temperature 0.7 / top_p 0.8 / top_k 20 / presence_penalty 0.7`, content outputs had no punctuation/bracket space-mixing across all 4 models (120 sampled outputs). Converted packs are published on Hugging Face (see below); see `docs/benchmarks.md` for full numbers and settings.
 
 ## 公開物・モデル一覧
 
@@ -22,12 +22,12 @@ Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prom
 | `qwen4-ja-clean-heretic-strata-iq4xs` | UD-IQ4_XS（4bit） | OS-Software Heretic | Heretic 派生（uncensored）・比較用 |
 | `qwen4-ja-clean-heretic-strata-iq3xxs` | GSQ-RCO-IQ3_XXS（3bit） | OS-Software Heretic | Heretic 派生・高速 3bit 版 |
 
-変換済みパック（`trunk40.gguf` ＋ `pack/`）は Hugging Face の系列別リポジトリで公開予定です（アップロード準備中）。
+変換済みパック（`trunk40.gguf` ＋ `pack/`）は Hugging Face の系列別リポジトリで公開しています。
 
 - `yss-tazawa/qwen4-ja-clean-strata` … `IQ4_XS/`、`IQ3_M/`
 - `yss-tazawa/qwen4-ja-clean-heretic-strata` … `IQ4_XS/`、`IQ3_XXS/`
 
-各モデルリポジトリには `README.md`（モデルカード）、`LICENSE`、`NOTICE.txt`、`SHA256SUMS.txt`、`config-example-1m.json` を置く予定です。GitHub 側の `checksums/` にも同じ SHA-256 を置いています（ファイル名は公開用名に読み替えています）。
+各モデルリポジトリには `README.md`（モデルカード）、`LICENSE`、`NOTICE.txt`、`SHA256SUMS.txt`、`config-example-1m.json` を置いています。GitHub 側の `checksums/` にも同じ SHA-256 を置いています（ファイル名は公開用名に読み替えています）。
 
 **PLE テーブルは変換済みパックに含めていません。** `--ple-gguf` に元の公式 GGUF を指定してください（ja-clean は単一ファイル、Heretic の2シャード版は `-00002-of-00002.gguf`）。
 
@@ -48,7 +48,22 @@ Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prom
 - 長文で識別子にスペースが混入する問題は、**sampling を 0.7/0.8/20 にすることで解消**しました（temp 1.0 では ja-clean の重みでまれに発生）。全角括弧・句読点まわりの半角スペースも **presence_penalty 0.7** で content は 120 出力中 0 件、表記ゆれも 0 件でした。詳細と切り分け実験は `docs/benchmarks.md` を参照してください。
 - 画像入力テスト（ja-clean IQ4_XS）: 図形と数字「42」の画像を正しく説明し、strict 0 でした。Heretic 2 モデルでも画像入力は動作しました。
 - 英語・中国語片の混入は ja-clean / Heretic 本体の範疇で、本設定（sampling）では扱いません。
-- 8GB GPU（RTX 2070 SUPER）での実測は未実施です（電源・装着待ち）。
+
+### RTX 2070 SUPER 8GB での再計測（2026-12-20）
+
+同じ 1M profile・sampling（0.7 / 0.8 / 20 + presence_penalty 0.7）・エンジン 0.1.79 で、2070 SUPER 8GB（VRAM 使用約 6,690〜6,696 MiB）の実測です。出力 512 トークン、各 1 回の計測です。
+
+| モデル | short decode | 8k prefill | 8k decode |
+|---|---:|---:|---:|
+| `qwen4-ja-clean-strata-iq4xs` | 62.0 tok/s | 735.3 tok/s | 55.0 tok/s |
+| `qwen4-ja-clean-strata-iq3m` | 48.1 tok/s | **993.7 tok/s** | 49.7 tok/s |
+| `qwen4-ja-clean-heretic-strata-iq3xxs` | 58.9 tok/s | 761.7 tok/s | **57.4 tok/s** |
+| `qwen4-ja-clean-heretic-strata-iq4xs` | 56.6 tok/s | 389.3 tok/s | 54.6 tok/s |
+
+- 3060 12GB の 8k prefill（1,916.9〜1,931.7 tok/s）と比べると、8GB では約 38〜52% に低下します（expert が VRAM に収まらず RAM/PCIe 経由になるため）。decode は全モデル 49.7〜57.4 tok/s で、3060 の約 58〜70% です。
+- **8GB では 3bit のプリフィルが有利**: ja-clean は IQ3_M が IQ4_XS より 35% 速く（993.7 vs 735.3 tok/s）、Heretic は IQ3_XXS が UD-IQ4_XS の約 2 倍（761.7 vs 389.3 tok/s）でした。decode の差は小さく、1 回 512 出力ではブレが大きいです。
+- short の prefill は 41 トークンのみでウォームアップの影響が大きく、参考値扱いです（21.1〜101.0 tok/s）。
+- 160k のプリフィルは 8GB では途中中断となり、参考値として 157,696 tok / 304.0 秒 = 518.8 tok/s でした（完了していません）。15.97 秒の 8k プリフィルからすると長文ではさらに低下する見込みです。
 
 ## 必要なもの
 
@@ -124,7 +139,7 @@ strata.cmd serve --profile "C:\Strata\models\qwen4-ja-clean-strata\IQ4_XS\iq4xs-
 - 投機デコード（`--spec 2`）は ON 推奨です（生成速度が約 20〜24% 向上。品質は変えません）
 - `--max-context 524288` / `1048576` ではエンジンが `trained context of 262144` の警告を出します。実際に確認した最長は **357,658 トークン**で問題ありませんでしたが、500k 級や 1M 上限付近は未検証です
 - **PLE テーブルは同梱していません**。元の公式 GGUF を `--ple-gguf` で指定する必要があります
-- 8GB GPU（RTX 2070 SUPER など）での実測は未実施です
+- 8GB GPU（RTX 2070 SUPER）では 1M profile で起動でき、short / 8k の計測は成功しましたが、160k プリフィルは途中中断となり、500k 級や 1M 上限付近は未検証です。8GB では expert が RAM/PCIe に落ちるため、3060 12GB より prefill が約 2 倍遅くなります（詳細は上の 8GB 再計測と `docs/benchmarks.md`）
 - 画像入力は profile の `"vision"` セクション（`exe`・`mmproj`・`model`）と引数 `--vision` の両方が必要です（`--vision` は引数なし）
 - Heretic は OS-Software による第三者派生（uncensored）で、Heretic 固有の品質・安全性評価は行っていません
 - エンジンの更新により `q4_lite` の仕様や変換ツールのパスが変わる可能性があります

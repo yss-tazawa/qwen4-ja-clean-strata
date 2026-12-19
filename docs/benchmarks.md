@@ -97,6 +97,7 @@ python tools\iq_pack.py `
 | Strata control | 0.1.82 |
 | エンジン | `components\shapes\q4_lite\engine\0.1.79-windows-x86_64-cuda-cuda13\strata.exe` |
 | API | `http://127.0.0.1:18080/v1`（OpenAI 互換） |
+| 追加計測 GPU | NVIDIA GeForce RTX 2070 SUPER 8GB（2026-12-20、5.7 の 8GB 再計測） |
 
 ## 4. 起動 profile とサンプリング設定
 
@@ -269,6 +270,41 @@ presence_penalty 1.5 の副作用チェック（同一画像・同じ入出力�
 - 公式 README 推奨の `presence_penalty 1.5 または 0` のうち 1.5 は、このモデルの反復癖への対策として有効だったが、コード用途とのバランスで 0.7 に落とした
 - 投機デコード（`--spec 2`）は ON のまま検証した。生成速度が約 20〜24% 向上し、品質は変わらない
 
+### 5.7 RTX 2070 SUPER 8GB での再計測（2026-12-20）
+
+RTX 3060 12GB から RTX 2070 SUPER 8GB に差し替え、同じ 1M profile・同じ sampling（temperature 0.7 / top_p 0.8 / top_k 20 / presence_penalty 0.7、--spec 2）・同じエンジン 0.1.79 で 4 モデルを計測した。リクエストは 3060 の計測と同じプロンプトファイルを使用し、出力は 512 トークン、各条件 1 回。
+
+| モデル | 条件 | prompt / out | prefill | decode | drafts |
+|---|---|---:|---:|---:|---:|
+| ja-clean IQ4_XS | short | 41 / 512 | 21.1 tok/s（189.5 ms）※ | 62.0 tok/s（8,255.4 ms） | 4 / 14 |
+| ja-clean IQ4_XS | 8k | 11,743 / 512 | 735.3 tok/s（15,970.2 ms） | 55.0 tok/s（9,317.2 ms） | 18 / 29 |
+| ja-clean IQ3_M | short | 41 / 512 | 67.4 tok/s（608.3 ms）※ | 48.1 tok/s（10,648.8 ms） | 17 / 45 |
+| ja-clean IQ3_M | 8k | 11,743 / 512 | **993.7 tok/s**（11,817.4 ms） | 49.7 tok/s（10,292.9 ms） | 25 / 37 |
+| Heretic GSQ-RCO-IQ3_XXS | short | 41 / 512 | 63.6 tok/s（644.2 ms）※ | 58.9 tok/s（8,699.7 ms） | 18 / 39 |
+| Heretic GSQ-RCO-IQ3_XXS | 8k | 11,743 / 512 | 761.7 tok/s（15,416.6 ms） | **57.4 tok/s**（8,917.2 ms） | 25 / 43 |
+| Heretic UD-IQ4_XS | short | 41 / 512 | 101.0 tok/s（406.0 ms）※ | 56.6 tok/s（9,049.9 ms） | 11 / 24 |
+| Heretic UD-IQ4_XS | 8k | 11,743 / 512 | 389.3 tok/s（30,165.9 ms） | 54.6 tok/s（9,384.9 ms） | 24 / 34 |
+
+※ 41 トークンの short prefill はウォームアップ等の影響が大きく参考値扱い。
+
+3060 12GB との比較（8k、11,743 tok 入力 / 512 出力）:
+
+| モデル | 3060 12GB prefill / decode | 2070 SUPER 8GB prefill / decode | 8GB 比率（prefill / decode） |
+|---|---:|---:|---:|
+| ja-clean IQ4_XS | 1,931.7 / 78.3 tok/s | 735.3 / 55.0 tok/s | 38.1% / 70.2% |
+| ja-clean IQ3_M | 1,916.9 / 84.9 tok/s | 993.7 / 49.7 tok/s | 51.8% / 58.5% |
+
+（Heretic 2 モデルは 3060 では 160k のみ計測のため、8k の直接比較なし。3060 の 160k 値は UD-IQ4_XS 1,635.1 / 78.1、GSQ-RCO-IQ3_XXS 1,659.5 / 94.3 tok/s。）
+
+- **8GB ではプリフィルが大きく低下**: expert が VRAM（8GB）に収まらず、expert cache の不足分が RAM/PCIe 経由になるため、ja-clean の 8k prefill は 3060 の約 38〜52%。decode は 49.7〜57.4 tok/s で 3060 の約 58〜70%。
+- **8GB では 3bit のプリフィルが有利**:
+  - ja-clean: IQ3_M（993.7）は IQ4_XS（735.3）より 35.2% 速い。
+  - Heretic: IQ3_XXS（761.7）は UD-IQ4_XS（389.3）の約 1.96 倍。
+- **decode はモデル間差が小さい**: 49.7〜57.4 tok/s。3bit が decode で勝るとは言えず、512 出力 1 回の計測では投機ドラフトの当たり（drafts の受入数）などのブレが大きいため、再計測が必要。
+- **VRAM**: 4 モデルともロード後の `nvidia-smi` 使用量は 6,690〜6,696 MiB / 8,192 MiB。IQ4_XS 起動ログではエンジン上の空き 607 MiB、リクエスト開始時 527 MiB（1,024 MiB 未満の警告あり）。
+- **160k プリフィル**: 8GB では 1 回のリクエストが極端に長くなるため途中で中断（参考値: 157,696 tok を 303,988 ms = **518.8 tok/s**、完了せず）。8GB での長文（500k 級・1M 上限付近）は未検証。
+- **起動時間**: 1M profile の起動待ちは IQ4_XS 約 85 秒、IQ3_M 約 84 秒（21×4 秒ポーリング）、Heretic IQ3_XXS 約 64 秒、Heretic IQ4_XS 約 68 秒（PLE ロック等の変動あり）。
+
 ## 6. 安定性（長文でのスペース混入）検証
 
 評価プロンプトは、実運用の日本語技術ログ（約 47 万文字、159,913 トークン）からスペース混入を含むパートを除外したもの。357k 用はさらに日本語の資料・ソース約 60 万文字を追加した約 107 万文字（357,658 トークン）。検出は content と reasoning それぞれで `[A-Za-z0-9](?: [A-Za-z0-9]){2,}`（単一英数字のスペース区切り連続）をカウントした。
@@ -333,9 +369,20 @@ Heretic 2種（1M profile）のメモリ・リソース:
 
 - Heretic も 3bit の方が expert cache が多く、ヒット率が高い。4bit は experts が 17.45GB と大きく、12GB GPU ではキャッシュが足りない。
 
+RTX 2070 SUPER 8GB（1M profile、2026-12-20）:
+
+| 項目 | 値 |
+|---|---:|
+| nvidia-smi VRAM 使用（ロード後〜計測時） | 6,690〜6,696 MiB / 8,192 MiB |
+| engine ログ上の VRAM 空き（IQ4_XS ロード直後） | 607 MiB |
+| リクエスト開始時 VRAM 空き（IQ4_XS） | 527 MiB（1,024 MiB 未満の警告あり） |
+| 8k prefill / decode | 上記 5.7 の表 |
+
+- 8GB では expert cache が 12GB の約半分になり、expert の RAM/PCIe フォールバックでプリフィルが大きく低下する。decode は 49.7〜57.4 tok/s を維持する。
+
 ## 8. 既知の制限・未検証項目
 
-- **RTX 2070 SUPER 8GB**: 未装着のため 8GB 実測値なし。装着後に ja-clean IQ4_XS / IQ3_M と Heretic UD-IQ4_XS / GSQ-RCO-IQ3_XXS の4モデルを同条件で再計測予定。
+- **RTX 2070 SUPER 8GB**: 2026-12-20 に装着して 4 モデルを short / 8k で再計測済み（5.7）。1M profile は起動・short / 8k の計測は成功したが、160k プリフィルは途中中断（参考値 518.8 tok/s）。500k 級・1M 上限付近と 8GB での長文安定性は未検証。decode の 3bit / 4bit 差は 1 回 512 出力の計測のため再計測が必要。
 - **512K/1M の上限付近**: 実際に確認した最長は 357,658 トークン。500k 級や 1M 上限付近は未検証。
 - **エンジン警告**: `--max-context 524288` / `1048576` で `trained context of 262144` の警告が出る。実際の 357k 入力は問題なく、混入もゼロだった。`qwen4_fit.py` には「Qwen4 はネイティブ 1M、YaRN 不要」と記載がある。
 - **変換済みパックの SHA-256**: `checksums/` に量子化ごとの `SHA256SUMS.txt` を置いている（IQ4_XS / IQ3_M / HERETIC_UD-IQ4_XS / HERETIC_GSQ-RCO-IQ3_XXS）。
