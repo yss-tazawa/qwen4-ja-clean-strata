@@ -27,9 +27,9 @@ Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prom
 - `yss-tazawa/qwen4-ja-clean-strata` … `IQ4_XS/`、`IQ3_M/`
 - `yss-tazawa/qwen4-ja-clean-heretic-strata` … `IQ4_XS/`、`IQ3_XXS/`
 
-各モデルリポジトリには `README.md`（モデルカード）、`LICENSE`、`NOTICE.txt`、`SHA256SUMS.txt`、`config-example-1m.json` を置いています。GitHub 側の `checksums/` にも同じ SHA-256 を置いています（ファイル名は公開用名に読み替えています）。
+各モデルリポジトリには `README.md`（モデルカード）、`LICENSE`、`NOTICE.txt`、`SHA256SUMS.txt`、`config-example-1m.json`、`ple.gguf` を置いています。GitHub 側の `checksums/` にも同じ SHA-256 を置いています（ファイル名は公開用名に読み替えています）。
 
-**PLE テーブルは変換済みパックに含めていません。** `--ple-gguf` に元の公式 GGUF を指定してください（ja-clean は単一ファイル、Heretic の2シャード版は `-00002-of-00002.gguf`）。
+**PLE テーブル（`ple.gguf`）も各モデルフォルダに同梱しています。** 上流の公式 GGUF から抽出した PLE テーブル（テンソルバイトは上流と同一）で、各フォルダの `config-example-1m.json` の `--ple-gguf` は同梱の `ple.gguf` を参照します。
 
 ## ベンチマーク概要（RTX 3060 12GB / RAM 64GB）
 
@@ -89,7 +89,7 @@ Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prom
 ```
 
 - 公式 ja-clean（IQ4_XS / IQ3_M）は単一ファイルが `-Gguf` です
-- Heretic の2シャード版は `-00001-of-00002.gguf` を `-Gguf` に渡します。`-00002-of-00002.gguf` は PLE 用に取っておき、起動 profile の `--ple-gguf` に指定します
+- Heretic の2シャード版は `-00001-of-00002.gguf` を `-Gguf` に渡します。`-00002-of-00002.gguf` は PLE テーブルです（配布パックでは `ple.gguf` として同梱しています）
 - `expert-profile.bin` は同梱のもの（または既存の Qwen4 用 profile）を使ってください
 - 変換には Strata control の `tools` ディレクトリと Python が必要です。バージョンが違う場合は `-ToolsDir` / `-Python` を指定してください
 
@@ -126,7 +126,7 @@ Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prom
 strata.cmd serve --profile "C:\Strata\models\qwen4-ja-clean-strata\IQ4_XS\iq4xs-1m.json" --port 18080
 ```
 
-`--ple-gguf` には公式 GGUF のパスを指定します。プロファイルの `sampling` ブロックはサーバー既定の sampling になり、クライアントが温度等を指定しない場合に適用されます（起動ログに `sampling defaults from the config: temperature=0.7, top_p=0.8, top_k=20, presence_penalty=0.7` と表示されます）。
+`--ple-gguf` には同梱の `ple.gguf` のパスを指定します（`configs/` の例はダウンロード先のフォルダ構成に合わせてあります）。プロファイルの `sampling` ブロックはサーバー既定の sampling になり、クライアントが温度等を指定しない場合に適用されます（起動ログに `sampling defaults from the config: temperature=0.7, top_p=0.8, top_k=20, presence_penalty=0.7` と表示されます）。
 
 画像入力を有効にするには、profile の args に `--vision`（引数なし）を入れ、トップレベルの `"vision"` セクションで `strata-vision.exe`・mmproj（`mmproj-Qwen4-35B-A3B-BF16.gguf`）・モデルの trunk40.gguf を指定します（`configs/` の例を参照）。起動ログに `loading the vision encoder ...` と `strata-vision: own tower (qwen3vl_merger, ...) loaded ... on the CPU` が出れば有効です。`--vision` の後にパスを書くと `unknown argument` で起動に失敗するので注意してください。画像が不要なら `--vision` と `"vision"` セクションを外してください。
 
@@ -137,7 +137,7 @@ strata.cmd serve --profile "C:\Strata\models\qwen4-ja-clean-strata\IQ4_XS\iq4xs-
 - 英語・中国語片の混入（例: reasoning に英語の単語や中国語の字が紛れる）は ja-clean / Heretic 本体の範疇で、この設定では防げません
 - 投機デコード（`--spec 2`）は ON 推奨です（生成速度が約 20〜24% 向上。品質は変えません）
 - `--max-context 524288` / `1048576` ではエンジンが `trained context of 262144` の警告を出します。実際に確認した最長は **357,658 トークン**で問題ありませんでしたが、500k 級や 1M 上限付近は未検証です
-- **PLE テーブルは同梱していません**。元の公式 GGUF を `--ple-gguf` で指定する必要があります
+- PLE テーブル（`ple.gguf`）は各モデルフォルダに同梱しています（上流 GGUF の PLE テーブルと同一のテンソルバイト）
 - 8GB GPU（RTX 2070 SUPER）では expert が RAM/PCIe に落ちるため、3060 12GB より prefill が約 2 倍遅くなります（詳細は上の 8GB 再計測と `docs/benchmarks.md`）
 - 画像入力は profile の `"vision"` セクション（`exe`・`mmproj`・`model`）と引数 `--vision` の両方が必要です（`--vision` は引数なし）
 - Heretic は OS-Software による第三者派生（uncensored）で、Heretic 固有の品質・安全性評価は行っていません

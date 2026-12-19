@@ -51,7 +51,7 @@ python tools\iq_pack.py `
 | `pack\tokenizer\` | — | vocab 248,320、merges 247,587、pre qwen4 |
 
 - 元 GGUF のヘッダ: 912 tensors（Q8_0 291 / F32 335 / IQ4_XS 188 / Q5_K 41 / F16 33 / BF16 22 / IQ4_NL 1 / Q6_K 1）、41 ブロック（MTP 1 を含む）、PLE は `per_layer_token_embd.weight` = IQ4_NL。
-- PLE テーブルは trunk40 に含めず、公式 IQ4_XS の元 GGUF を `--ple-gguf` で参照する。
+- PLE テーブルは trunk40 に含めず、元 GGUF の PLE テーブルを抽出した `ple.gguf` を `--ple-gguf` で参照する。
 - expert-profile は各フォルダの `expert-profile.bin`（Qwen4 用 10240 ranked pairs）を使用。
 
 ### IQ3_M
@@ -67,7 +67,7 @@ python tools\iq_pack.py `
 | `pack\tokenizer\` | — | vocab 248,320、merges 247,587、pre qwen4 |
 
 - 元 GGUF のヘッダ: 912 tensors（Q8_0 291 / F32 335 / IQ3_S 172 / Q4_K 57 / F16 33 / BF16 22 / IQ4_NL 1 / Q6_K 1）、41 ブロック（MTP 1 を含む）、PLE は IQ4_NL。expert は gate/up が IQ3_S、down が Q4_K の混合。
-- PLE テーブルは公式 IQ3_M の元 GGUF を `--ple-gguf` で参照する。
+- PLE テーブルは元 GGUF の PLE テーブルを抽出した `ple.gguf` を `--ple-gguf` で参照する。
 
 ### Heretic 2種
 
@@ -80,7 +80,7 @@ python tools\iq_pack.py `
 | `pack\conversions.json` | 382 tensors（80 exact / 302 rounded、max err 0.0156） | 321 tensors（80 exact / 241 rounded、max err 0.0156） |
 | `pack\compat-bf16.json` | 302 tensors（0.65 GiB） | 241 tensors（0.63 GiB） |
 | `pack\tokenizer\` | vocab 248,320、merges 247,587、pre qwen4 | 同左 |
-| PLE（`--ple-gguf`） | `Qwen4-35B-A3B-ja-clean-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf`（OS-Software GGUF） | `Qwen4-35B-A3B-ja-clean-Uncensored-Heretic-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf`（OS-Software GGUF） |
+| PLE（`--ple-gguf`） | `ple.gguf`（OS-Software `UD-IQ4_XS-00002-of-00002.gguf` と同一） | `ple.gguf`（OS-Software `GSQ-RCO-IQ3_XXS-00002-of-00002.gguf` と同一） |
 
 - 変換は IQ4_XS / IQ3_M と同じ手順・同じツール（control 0.1.82 の `qwen4_split_gguf.py` / `iq_pack.py --compat-bf16`）。
 - 旧 UD-Q4_K_XL の変換パックとソースは 2026-12-19 深夜に削除済み。
@@ -113,7 +113,7 @@ python tools\iq_pack.py `
     "--pack", "<model-dir>\\pack",
     "--native", "<model-dir>\\<trunk40.gguf>",
     "--native-dense-gguf", "<model-dir>\\<trunk40.gguf>",
-    "--ple-gguf", "<公式GGUFへのパス>",
+    "--ple-gguf", "<model-dir>\\ple.gguf",
     "--expert-profile", "<model-dir>\\expert-profile.bin",
     "--expert-cache", "auto",
     "--prefill", "4096",
@@ -391,7 +391,7 @@ RTX 2070 SUPER 8GB（1M profile、2026-12-20）:
 - **512K/1M の上限付近**: 実際に確認した最長は 357,658 トークン。500k 級や 1M 上限付近は未検証。
 - **エンジン警告**: `--max-context 524288` / `1048576` で `trained context of 262144` の警告が出る。実際の 357k 入力は問題なく、混入もゼロだった。`qwen4_fit.py` には「Qwen4 はネイティブ 1M、YaRN 不要」と記載がある。
 - **変換済みパックの SHA-256**: `checksums/` に量子化ごとの `SHA256SUMS.txt` を置いている（IQ4_XS / IQ3_M / HERETIC_UD-IQ4_XS / HERETIC_GSQ-RCO-IQ3_XXS）。
-- **PLE テーブル**: 変換済みパックには含めない。利用時に元の公式 GGUF を `--ple-gguf` で指定する。
+- **PLE テーブル**: 各モデルフォルダに `ple.gguf` として同梱（上流 GGUF の PLE テーブルと同一のテンソルバイト）。`--ple-gguf` で同梱ファイルを指定する。
 - **英語・中国語片の混入**: reasoning に英語の単語や中国語の字が紛れることがある（例: `sees`、`以 structure`、`enough`）。これは ja-clean / Heretic 本体の範疇で、presence_penalty などの sampling では防げない。content（回答本文）は 4 モデル 120 出力で strict 0 だった。
 - **Heretic の句読点スペース**: 160k 長文（presence_penalty 0）では content 2 / reasoning 3 の strict ヒットがあった。画像 20 回テストでは 0.5 で IQ3_XXS に content 1（`やや大きめ` の日本語間）が出たが、0.7 では content 0/120（全4モデル）・表記ゆれ 0 になった。
 - **非公式**: 本パックは元作者・Strata の公認ではない。

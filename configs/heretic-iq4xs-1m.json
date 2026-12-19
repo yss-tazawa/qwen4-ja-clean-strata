@@ -8,7 +8,7 @@
     "--native-dense-gguf",
     "C:\\Strata\\models\\qwen4-ja-clean-heretic-strata\\IQ4_XS\\Qwen4-35B-A3B-ja-clean-Heretic-Strata-UD-IQ4_XS-trunk40.gguf",
     "--ple-gguf",
-    "D:\\Models\\Qwen4-35B-A3B-ja-clean-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf",
+    "C:\\Strata\\models\\qwen4-ja-clean-heretic-strata\\IQ4_XS\\ple.gguf",
     "--expert-profile",
     "C:\\Strata\\models\\qwen4-ja-clean-heretic-strata\\IQ4_XS\\expert-profile.bin",
     "--expert-cache",

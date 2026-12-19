@@ -8,7 +8,7 @@
     "--native-dense-gguf",
     "C:\\Strata\\models\\qwen4-ja-clean-strata\\IQ4_XS\\Qwen4-35B-A3B-ja-clean-Strata-IQ4_XS-trunk40.gguf",
     "--ple-gguf",
-    "D:\\Models\\Qwen4-35B-A3B-ja-clean-IQ4_XS.gguf",
+    "C:\\Strata\\models\\qwen4-ja-clean-strata\\IQ4_XS\\ple.gguf",
     "--expert-profile",
     "C:\\Strata\\models\\qwen4-ja-clean-strata\\IQ4_XS\\expert-profile.bin",
     "--expert-cache",
