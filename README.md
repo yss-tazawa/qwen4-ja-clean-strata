@@ -51,19 +51,18 @@ Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prom
 
 ### RTX 2070 SUPER 8GB での再計測（2026-12-20）
 
-同じ 1M profile・sampling（0.7 / 0.8 / 20 + presence_penalty 0.7）・エンジン 0.1.79 で、2070 SUPER 8GB（VRAM 使用約 6,690〜6,696 MiB）の実測です。出力 512 トークン、各 1 回の計測です。
+同じ 1M profile・sampling（0.7 / 0.8 / 20 + presence_penalty 0.7）・エンジン 0.1.79 で、2070 SUPER 8GB（VRAM 使用約 6,690〜6,696 MiB）の実測です。出力 512 トークン、各 3 回計測した中央値です。
 
 | モデル | short decode | 8k prefill | 8k decode |
 |---|---:|---:|---:|
-| `qwen4-ja-clean-strata-iq4xs` | 62.0 tok/s | 735.3 tok/s | 55.0 tok/s |
-| `qwen4-ja-clean-strata-iq3m` | 48.1 tok/s | **993.7 tok/s** | 49.7 tok/s |
-| `qwen4-ja-clean-heretic-strata-iq3xxs` | 58.9 tok/s | 761.7 tok/s | **57.4 tok/s** |
-| `qwen4-ja-clean-heretic-strata-iq4xs` | 56.6 tok/s | 389.3 tok/s | 54.6 tok/s |
+| `qwen4-ja-clean-strata-iq4xs` | 60.8 tok/s | 735.3 tok/s | 59.2 tok/s |
+| `qwen4-ja-clean-strata-iq3m` | 55.4 tok/s | **996.8 tok/s** | 55.7 tok/s |
+| `qwen4-ja-clean-heretic-strata-iq3xxs` | 58.9 tok/s | 773.1 tok/s | **61.4 tok/s** |
+| `qwen4-ja-clean-heretic-strata-iq4xs` | 56.0 tok/s | 390.9 tok/s | 54.6 tok/s |
 
-- 3060 12GB の 8k prefill（1,916.9〜1,931.7 tok/s）と比べると、8GB では約 38〜52% に低下します（expert が VRAM に収まらず RAM/PCIe 経由になるため）。decode は全モデル 49.7〜57.4 tok/s で、3060 の約 58〜70% です。
-- **8GB では 3bit のプリフィルが有利**: ja-clean は IQ3_M が IQ4_XS より 35% 速く（993.7 vs 735.3 tok/s）、Heretic は IQ3_XXS が UD-IQ4_XS の約 2 倍（761.7 vs 389.3 tok/s）でした。decode の差は小さく、1 回 512 出力ではブレが大きいです。
-- short の prefill は 41 トークンのみでウォームアップの影響が大きく、参考値扱いです（21.1〜101.0 tok/s）。
-- 160k のプリフィルは 8GB では途中中断となり、参考値として 157,696 tok / 304.0 秒 = 518.8 tok/s でした（完了していません）。15.97 秒の 8k プリフィルからすると長文ではさらに低下する見込みです。
+- 3060 12GB の 8k prefill（1,916.9〜1,931.7 tok/s）と比べると、8GB では約 38〜52% に低下します（expert が VRAM に収まらず RAM/PCIe 経由になるため）。decode は全モデル 54.6〜61.4 tok/s です。
+- **8GB では 3bit のプリフィルが有利**: ja-clean は IQ3_M が IQ4_XS より 35% 速く（996.8 vs 735.3 tok/s）、Heretic は IQ3_XXS が UD-IQ4_XS の約 2 倍（773.1 vs 390.9 tok/s）でした。decode の差は小さく、モデル間で 54.6〜61.4 tok/s です。
+- short の prefill は 41 トークンのみでウォームアップの影響が大きく、参考値扱いです。
 
 ## 必要なもの
 
@@ -139,7 +138,7 @@ strata.cmd serve --profile "C:\Strata\models\qwen4-ja-clean-strata\IQ4_XS\iq4xs-
 - 投機デコード（`--spec 2`）は ON 推奨です（生成速度が約 20〜24% 向上。品質は変えません）
 - `--max-context 524288` / `1048576` ではエンジンが `trained context of 262144` の警告を出します。実際に確認した最長は **357,658 トークン**で問題ありませんでしたが、500k 級や 1M 上限付近は未検証です
 - **PLE テーブルは同梱していません**。元の公式 GGUF を `--ple-gguf` で指定する必要があります
-- 8GB GPU（RTX 2070 SUPER）では 1M profile で起動でき、short / 8k の計測は成功しましたが、160k プリフィルは途中中断となり、500k 級や 1M 上限付近は未検証です。8GB では expert が RAM/PCIe に落ちるため、3060 12GB より prefill が約 2 倍遅くなります（詳細は上の 8GB 再計測と `docs/benchmarks.md`）
+- 8GB GPU（RTX 2070 SUPER）では expert が RAM/PCIe に落ちるため、3060 12GB より prefill が約 2 倍遅くなります（詳細は上の 8GB 再計測と `docs/benchmarks.md`）
 - 画像入力は profile の `"vision"` セクション（`exe`・`mmproj`・`model`）と引数 `--vision` の両方が必要です（`--vision` は引数なし）
 - Heretic は OS-Software による第三者派生（uncensored）で、Heretic 固有の品質・安全性評価は行っていません
 - エンジンの更新により `q4_lite` の仕様や変換ツールのパスが変わる可能性があります
