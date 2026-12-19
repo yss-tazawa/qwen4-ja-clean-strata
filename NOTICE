@@ -7,6 +7,7 @@ converting public GGUF files into Strata q4_lite packs. It does not contain mode
 Upstream model credits:
 - satost112/Qwen4-35B-A3B-ja-clean (Skillbridge Inc., Apache-2.0)
 - Qwen/Qwen4-35B-A3B (Alibaba Cloud / Qwen Team, Apache-2.0)
+- OS-Software/Qwen4-35B-A3B-ja-clean-Uncensored-Heretic-GGUF (OS-Software, Apache-2.0; Heretic derivatives)
 - Strata (Niko1221 / strata-engine) for the engine and conversion tools
 
 === upstream ja-clean NOTICE ===
