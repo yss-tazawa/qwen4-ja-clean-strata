@@ -25,6 +25,7 @@
     "2",
     "--kv-resident",
     "16384",
+    "--vision",
     "--conversation-cache-mib",
     "8192"
   ],
@@ -43,5 +44,11 @@
     "temperature": 0.7,
     "top_p": 0.8,
     "top_k": 20
+  },
+  "vision": {
+    "exe": "C:\\Strata\\engine\\q4_lite\\0.1.79-windows-x86_64-cuda-cuda13\\strata-vision.exe",
+    "mmproj": "D:\\Models\\mmproj-Qwen4-35B-A3B-BF16.gguf",
+    "model": "C:\\Strata\\models\\qwen4-ja-clean-strata\\IQ4_XS\\Qwen4-35B-A3B-ja-clean-Strata-IQ4_XS-trunk40.gguf",
+    "gpu": false
   }
 }

@@ -3,6 +3,7 @@
 Qwen4-35B-A3B ja-clean（Skillbridge / satost112）の公式 GGUF を、**Strata の Qwen4 エンジン（`q4_lite` 形状 0.1.79）** で動かすための非公式な変換手順・設定・評価資料です。
 
 - 対象モデル: `satost112/Qwen4-35B-A3B-ja-clean-GGUF` の **IQ4_XS / IQ3_M**
+- 画像入力: Qwen4 の vision tower は ja-clean でも無変更。profile の `"vision"` セクション（mmproj = Qwen4 の `mmproj-Qwen4-35B-A3B-BF16.gguf`）と `--vision` で画像を読めます（CPU の `strata-vision.exe` で動作）
 - 実行環境の実測: Windows 11、RTX 3060 12GB、i9-9900K、RAM 64GB、Strata control 0.1.82、エンジン 0.1.79
 
 > 本リポジトリは **非公式** です。Skillbridge / satost112、Qwen、Strata の公認ではありません。
@@ -45,6 +46,7 @@ Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prom
 - Python は Strata control 同梱のものを使用
 - RAM 64GB 推奨（1M profile では KV が pinned RAM 約 10.3GiB、PLE テーブルが別途 RAM を使用）
 - VRAM 12GB 推奨（3060 12GB で実測）。8GB は未検証
+- 画像入力を使う場合は Qwen4 用の mmproj（`mmproj-Qwen4-35B-A3B-BF16.gguf`、Qwen4 公式の mmproj と同一）と `strata-vision.exe`（エンジンパッケージに同梱）。画像なしなら不要
 
 ## 変換手順
 
@@ -85,6 +87,7 @@ Unofficial conversion recipes, Strata `q4_lite` profiles (1M/512K, KV int8, prom
 | `--max-context` | `1048576`（1M profile） / `524288`（512K profile） |
 | `--spec` | `2`（prompt-lookup 投機デコード） |
 | `--kv-resident` | `16384` |
+| `--vision` + `vision` セクション | 画像入力（`vision` セクションに `strata-vision.exe`・mmproj・モデル GGUF を指定。CPU 動作。画像なしなら外して可） |
 | `--conversation-cache-mib` | `8192`（1M profile） |
 | sampling 既定 | `temperature 0.7`、`top_p 0.8`、`top_k 20` |
 | 実行オプション | `drafting: off`、`effort: high`、`thinking: on` |
@@ -97,12 +100,15 @@ strata.cmd serve --profile "C:\Strata\models\qwen4-ja-clean-strata\IQ4_XS\iq4xs-
 
 `--ple-gguf` には公式 GGUF のパスを指定します。プロファイルの `sampling` ブロックはサーバー既定の sampling になり、クライアントが温度等を指定しない場合に適用されます（起動ログに `sampling defaults from the config: temperature=0.7, top_p=0.8, top_k=20` と表示されます）。
 
+画像入力を有効にするには、profile の args に `--vision`（引数なし）を入れ、トップレベルの `"vision"` セクションで `strata-vision.exe`・mmproj（`mmproj-Qwen4-35B-A3B-BF16.gguf`）・モデルの trunk40.gguf を指定します（`configs/` の例を参照）。起動ログに `loading the vision encoder ...` と `strata-vision: own tower (qwen3vl_merger, ...) loaded ... on the CPU` が出れば有効です。`--vision` の後にパスを書くと `unknown argument` で起動に失敗するので注意してください。画像が不要なら `--vision` と `"vision"` セクションを外してください。
+
 ## 注意事項・既知の制限
 
 - **sampling は 0.7 / 0.8 / 20 を推奨**します。ja-clean 公式の既定値は `1.0 / 0.95 / 20` ですが、私たちの長文テストでは temp 1.0 でまれに識別子へスペースが混入し、0.7 / 0.8 / 20 では content・reasoning とも 0 件になりました
 - `--max-context 524288` / `1048576` ではエンジンが `trained context of 262144` の警告を出します。実際に確認した最長は **357,658 トークン**で問題ありませんでしたが、500k 級や 1M 上限付近は未検証です
 - **PLE テーブルは同梱していません**。元の公式 GGUF を `--ple-gguf` で指定する必要があります
 - 8GB GPU（RTX 2070 SUPER など）での実測は未実施です
+- 画像入力は profile の `"vision"` セクション（`exe`・`mmproj`・`model`）と引数 `--vision` の両方が必要です（`--vision` は引数なし）
 - エンジンの更新により `q4_lite` の仕様や変換ツールのパスが変わる可能性があります
 - 本パックは非公式の変換・再パッケージであり、元作者・Strata のサポート対象ではありません
 

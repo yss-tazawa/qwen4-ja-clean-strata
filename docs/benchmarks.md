@@ -101,6 +101,7 @@ python tools\iq_pack.py `
     "--max-context", "1048576",
     "--spec", "2",
     "--kv-resident", "16384",
+    "--vision",
     "--conversation-cache-mib", "8192"
   ],
   "sampling": { "temperature": 0.7, "top_p": 0.8, "top_k": 20 },
@@ -109,7 +110,13 @@ python tools\iq_pack.py `
   "effort": "high",
   "thinking": "on",
   "gpu": 0,
-  "port": 18080
+  "port": 18080,
+  "vision": {
+    "exe": "C:\\Strata\\engine\\q4_lite\\0.1.79-windows-x86_64-cuda-cuda13\\strata-vision.exe",
+    "mmproj": "D:\\Models\\mmproj-Qwen4-35B-A3B-BF16.gguf",
+    "model": "C:\\Strata\\models\\qwen4-ja-clean-strata\\IQ4_XS\\Qwen4-35B-A3B-ja-clean-Strata-IQ4_XS-trunk40.gguf",
+    "gpu": false
+  }
 }
 ```
 
@@ -117,6 +124,7 @@ python tools\iq_pack.py `
 - `effort: high`、`thinking: on`（思考あり high）。
 - `--spec 2` により prompt-lookup の投機デコード（suffix draft）が有効。MTP は使用しない。
 - `--kv int8`、`--kv-resident 16384`（各 QSA 層 16384 cells を VRAM、残りを pinned RAM）。
+- `--vision`（引数なし）と profile の `"vision"` セクションで画像入力を有効化（`vision` セクションに `strata-vision.exe`・mmproj `mmproj-Qwen4-35B-A3B-BF16.gguf`・モデル GGUF を指定。CPU の `strata-vision` で動き、VRAM は使わない）。不要なら両方外してよい。`--vision` の後にパスを書くと `unknown argument` で起動に失敗し、`--vision` だけでは vision encoder が読み込まれず画像リクエストが拒否される。
 - 1M 用は `--conversation-cache-mib 8192` を明示（512K 用は未指定で自動 12,032 MiB）。
 
 ### 512K profile（追加計測に使用）
