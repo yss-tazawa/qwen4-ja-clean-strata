@@ -3,6 +3,11 @@ Copyright 2026 yss-tazawa
 
 This repository contains documentation, configuration examples and conversion scripts for
 converting public GGUF files into Strata q4_lite packs. It does not contain model weight files.
+The converted packs (including ple.gguf, derived from the upstream public GGUF with tensor
+bytes unchanged) are distributed on Hugging Face:
+  https://huggingface.co/yss-tazawa/qwen4-ja-clean-strata
+  https://huggingface.co/yss-tazawa/qwen4-ja-clean-heretic-strata
+See each Hugging Face repository's NOTICE.txt for the upstream weight attribution.
 
 Upstream model credits:
 - satost112/Qwen4-35B-A3B-ja-clean (Skillbridge Inc., Apache-2.0)
