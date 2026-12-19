@@ -41,7 +41,8 @@
   "sampling": {
     "temperature": 0.7,
     "top_p": 0.8,
-    "top_k": 20
+    "top_k": 20,
+    "presence_penalty": 0.7
   },
   "vision": {
     "exe": "C:\\Strata\\engine\\q4_lite\\0.1.79-windows-x86_64-cuda-cuda13\\strata-vision.exe",

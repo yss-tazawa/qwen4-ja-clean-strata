@@ -29,3 +29,67 @@ Summary of Modifications to Qwen/Qwen4-35B-A3B:
      - model.language_model.layers.{34,36,37,38}.linear_attn.{in_proj_z,out_proj}.weight
 2. Sensitivity-Protected Single-File GGUF Quantization:
    - Calibrated with a 100-chunk Japanese importance matrix (--process-output --nextn), storing per_layer_token_embd in non-linear 4-bit (iq4_nl, 0 MiB GPU VRAM via mmap --lazy-mode on) while protecting output_hc_*, ssm_beta_alpha, and ple_conv1d in f16, protecting hc_*, shared experts (ffn_*_shexp), nextn.eh_proj, and output.weight in q8_0, and storing token_embd.weight in q6_k.
+
+=== upstream Heretic NOTICE.txt ===
+Qwen4-35B-A3B-ja-clean-Uncensored-Heretic-GGUF
+Derivative work based on satost112/Qwen4-35B-A3B-ja-clean (Copyright 2026 SkillBridge Inc.) and Qwen/Qwen4-35B-A3B (Alibaba Cloud / Qwen Team), Apache License 2.0.
+
+Upstream source revisions:
+- ja-clean BF16 weights: satost112/Qwen4-35B-A3B-ja-clean @ d5e2377554931fe176acede04299d147dbb3fc18
+- ja-clean Japanese imatrix: satost112/Qwen4-35B-A3B-ja-clean-GGUF @ 22fea344a7698db9d4c7007273ad88c54f19c190 (Qwen4-35B-A3B-ja-clean-imatrix.gguf)
+- Base BF16 weights (MTP 2026-12-08): Qwen/Qwen4-35B-A3B @ c93e56b88723044caa5fb44d752795e41f7a0cc8
+- Unsloth GGUF base layout, n-gram tables, imatrix fallback & mmproj: unsloth/Qwen4-35B-A3B-GGUF @ 3260a77d6f04ad2a5b227b1915b6a1d148140fad
+- ISTA-DASLab GSQ-RCO base layouts: ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF @ 5ad37d0645bfce69cab202c1077fad1243e25bed
+
+Summary of modifications:
+- 44 2D projection tensors modified (layers 18-39 attention/linear-attention output projections and shared expert down projections).
+- lm_head / output.weight from satost112/Qwen4-35B-A3B-ja-clean is preserved intact (quantized with satost112's Japanese imatrix; 0 Heretic edit applied).
+- 0 of 40 routed expert tensors modified (all routed experts remain bit-identical to upstream).
+- All 30 built-in 12-07 MTP (blk.40.*) tensors remain bit-identical to upstream.
+- All split-2 n-gram tables and mmproj-Qwen4-35B-A3B-BF16.gguf are verified bit-identical (SHA-256) to upstream.
+
+Modified tensors (44):
+blk.18.ffn_down_shexp.weight
+blk.18.ssm_out.weight
+blk.19.attn_output.weight
+blk.19.ffn_down_shexp.weight
+blk.20.ffn_down_shexp.weight
+blk.20.ssm_out.weight
+blk.21.ffn_down_shexp.weight
+blk.21.ssm_out.weight
+blk.22.ffn_down_shexp.weight
+blk.22.ssm_out.weight
+blk.23.attn_output.weight
+blk.23.ffn_down_shexp.weight
+blk.24.ffn_down_shexp.weight
+blk.24.ssm_out.weight
+blk.25.ffn_down_shexp.weight
+blk.25.ssm_out.weight
+blk.26.ffn_down_shexp.weight
+blk.26.ssm_out.weight
+blk.27.attn_output.weight
+blk.27.ffn_down_shexp.weight
+blk.28.ffn_down_shexp.weight
+blk.28.ssm_out.weight
+blk.29.ffn_down_shexp.weight
+blk.29.ssm_out.weight
+blk.30.ffn_down_shexp.weight
+blk.30.ssm_out.weight
+blk.31.attn_output.weight
+blk.31.ffn_down_shexp.weight
+blk.32.ffn_down_shexp.weight
+blk.32.ssm_out.weight
+blk.33.ffn_down_shexp.weight
+blk.33.ssm_out.weight
+blk.34.ffn_down_shexp.weight
+blk.34.ssm_out.weight
+blk.35.attn_output.weight
+blk.35.ffn_down_shexp.weight
+blk.36.ffn_down_shexp.weight
+blk.36.ssm_out.weight
+blk.37.ffn_down_shexp.weight
+blk.37.ssm_out.weight
+blk.38.ffn_down_shexp.weight
+blk.38.ssm_out.weight
+blk.39.attn_output.weight
+blk.39.ffn_down_shexp.weight

@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Qwen4 ja-clean などのモデル出力に混入する余計な半角スペースを検査する（strict）。
+
+使い方:
+  check-output-spaces <response.json>...
+  check-output-spaces --text <text-file>...
+
+response.json は OpenAI 互換 /v1/chat/completions のレスポンス JSON。
+choices[0].message.content と reasoning_content を検査する。
+--text の場合はファイル全体を content として検査する。
+
+必須（STRICT / 終了コードに影響）:
+  burst            単一英数字がスペース区切りで並ぶ崩壊（例: r A E IPro file）
+  punct_after      句読点（：、。・）または開き括弧（（「『【）の直後の半角スペース
+  punct_before     閉じ括弧（）」』】）の直前の半角スペース
+  jp_space_between 日本語文字（漢字・かな）同士の間の半角スペース
+  jp_space_ascii   日本語文字と半角英数字の境界の半角スペース（英単語・識別子の前後）
+  ascii_space_inconsistent 同じ英単語が、日本語文字との境界でスペースあり・なしの両方で出現（表記ゆれ）
+  line_leading     行頭の半角スペース（Markdown のリスト・見出し・表・引用は除く）
+  line_trailing    行末の半角スペース
+参考（INFO / 終了コードに影響しない）:
+  close_after      閉じ括弧の直後の半角スペース（Markdown 表の「） |」など自然な場合あり）
+  punct_before_info 開き括弧・句読点の前の半角スペース（「1. 「」など自然な場合あり）
+コードフェンス（```）内は対象外。
+必須の違反が無ければ 0、あれば 1、使い方の誤りは 2 で終了する。
+"""
+import json
+import re
+import sys
+
+PUNCT = r"：、。・（）「」『』【】！？…〜～"
+JP = r"\u3040-\u30fa\u30fc-\u30ff\u3400-\u9fff"  # U+30FB（・）は句読点側で扱う
+FENCE_LINE = re.compile(r"(?m)^[ \t]*```.*$")
+MD_PREFIX = re.compile(r"^(?:[-*+>#|]|\d+[.)])")
+
+BURST = re.compile(r"(?<![A-Za-z0-9])[A-Za-z0-9](?: [A-Za-z0-9]){2,}(?![A-Za-z0-9])")
+PUNCT_AFTER = re.compile(r"[：、。・（「『【][ \t]+")
+PUNCT_BEFORE_CLOSE = re.compile(r"[ \t]+[）」』】]")
+PUNCT_BEFORE_INFO = re.compile(rf"[ \t]+[「『【（、。・？！]")
+CLOSE_AFTER = re.compile(r"[）」』】][ \t]+")
+JP_SPACE_BETWEEN = re.compile(rf"[{JP}][ \t]+[{JP}]")
+JP_SPACE_ASCII = re.compile(rf"(?:[{JP}][ \t]+[A-Za-z0-9]|[A-Za-z0-9][ \t]+[{JP}])")
+ASCII_WORD = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z][A-Za-z0-9_]*)(?![A-Za-z0-9_])")
+JP_CHAR = re.compile(rf"[{JP}]")
+
+HARD = [
+    ("burst", BURST),
+    ("punct_after", PUNCT_AFTER),
+    ("punct_before", PUNCT_BEFORE_CLOSE),
+    ("jp_space_between", JP_SPACE_BETWEEN),
+    ("jp_space_ascii", JP_SPACE_ASCII),
+]
+SOFT = [
+    ("close_after", CLOSE_AFTER),
+    ("punct_before_info", PUNCT_BEFORE_INFO),
+]
+
+
+def mask_fences(text: str) -> str:
+    """コードフェンスの行と中身を空白に置き換え、位置関係を保つ。"""
+    lines = text.splitlines(keepends=True)
+    out = []
+    in_fence = False
+    for line in lines:
+        if FENCE_LINE.match(line):
+            in_fence = not in_fence
+            out.append("".join("\n" if c == "\n" else " " for c in line))
+            continue
+        if in_fence:
+            out.append("".join("\n" if c == "\n" else " " for c in line))
+        else:
+            out.append(line)
+    return "".join(out)
+
+
+def snippet(text: str, start: int, end: int, width: int = 24) -> str:
+    a = max(0, start - width)
+    b = min(len(text), end + width)
+    return repr(text[a:b])
+
+
+def line_bounds(text: str, pos: int):
+    start = text.rfind("\n", 0, pos) + 1
+    end = text.find("\n", pos)
+    if end == -1:
+        end = len(text)
+    return start, end
+
+
+def collect(name, pat, text, masked):
+    hits = []
+    for m in pat.finditer(masked):
+        start, end = m.span()
+        line_start, line_end = line_bounds(text, start)
+        if name in ("line_leading", "line_trailing"):
+            if masked[line_start:line_end].strip() == "":
+                continue
+            if name == "line_leading":
+                rest = masked[line_start:line_end].lstrip(" \t")
+                # Markdown のリスト・見出し・表・番号付きリストは自然な先頭空白
+                if MD_PREFIX.match(rest):
+                    continue
+            else:
+                # Markdown の改行用 2 スペース以上は除外
+                if len(masked[start:end]) >= 2:
+                    continue
+        hits.append((start, end))
+    return hits
+
+
+def collect_ascii_inconsistent(text, masked):
+    """同じ英単語が、日本語文字との境界でスペースあり・なしの両方で出現した箇所。"""
+    occ = {}
+    for m in ASCII_WORD.finditer(masked):
+        w = m.group(1)
+        s, e = m.start(), m.end()
+        prev = masked[s - 1] if s > 0 else ""
+        nxt = masked[e] if e < len(masked) else ""
+        before = None
+        if prev in " \t":
+            p2 = masked[s - 2] if s >= 2 else ""
+            if JP_CHAR.match(p2):
+                before = "space"
+        elif JP_CHAR.match(prev):
+            before = "no_space"
+        after = None
+        if nxt in " \t":
+            n2 = masked[e + 1] if e + 1 < len(masked) else ""
+            if JP_CHAR.match(n2):
+                after = "space"
+        elif JP_CHAR.match(nxt):
+            after = "no_space"
+        rec = occ.setdefault(w, {"before": {}, "after": {}})
+        if before and before not in rec["before"]:
+            rec["before"][before] = (s, e)
+        if after and after not in rec["after"]:
+            rec["after"][after] = (s, e)
+    hits = []
+    for w, rec in occ.items():
+        for side in ("before", "after"):
+            st = rec[side]
+            if "space" in st and "no_space" in st:
+                sp_s, sp_e = st["space"]
+                ns_s, ns_e = st["no_space"]
+                hits.append((sp_s, sp_e, w, ns_s, side))
+    return hits
+
+
+def report_group(title, group, text, masked):
+    subtotal = 0
+    for name, pat in group:
+        hits = collect(name, pat, text, masked)
+        if not hits:
+            continue
+        subtotal += len(hits)
+        print(f"  {title} {name}: {len(hits)}")
+        for start, end in hits[:8]:
+            print(f"    {snippet(text, start, end)}")
+        if len(hits) > 8:
+            print(f"    ... 他 {len(hits) - 8} 件")
+    return subtotal
+
+
+def scan(label: str, text: str):
+    masked = mask_fences(text)
+    print(f"== {label}: chars={len(text)}")
+    hard = report_group("STRICT", HARD, text, masked)
+    lead = collect("line_leading", re.compile(r"(?m)^[ \t]+"), text, masked)
+    trail = collect("line_trailing", re.compile(r"(?m)[ \t]+$"), text, masked)
+    for name, hits in (("line_leading", lead), ("line_trailing", trail)):
+        if hits:
+            hard += len(hits)
+            print(f"  STRICT {name}: {len(hits)}")
+            for start, end in hits[:8]:
+                print(f"    {snippet(text, start, end)}")
+            if len(hits) > 8:
+                print(f"    ... 他 {len(hits) - 8} 件")
+    inc = collect_ascii_inconsistent(text, masked)
+    if inc:
+        hard += len(inc)
+        print(f"  STRICT ascii_space_inconsistent: {len(inc)}")
+        for start, end, word, other, side in inc[:8]:
+            print(f"    {word} ({side}): {snippet(text, start, end, 18)} / 比較: {snippet(text, other, other + len(word), 18)}")
+        if len(inc) > 8:
+            print(f"    ... 他 {len(inc) - 8} 件")
+    soft = report_group("INFO", SOFT, text, masked)
+    if hard == 0:
+        print("  STRICT clean")
+    if soft:
+        print(f"  INFO total: {soft}")
+    return hard, soft
+
+
+def inspect_json(path: str):
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    ch = d["choices"][0]
+    msg = ch.get("message") or {}
+    content = msg.get("content") or ""
+    reasoning = msg.get("reasoning_content") or ""
+    timings = d.get("timings") or {}
+    usage = d.get("usage") or {}
+    print(f"### {path}")
+    print("finish_reason:", ch.get("finish_reason"))
+    print("usage:", json.dumps(usage, ensure_ascii=False))
+    if timings:
+        print("timings:", json.dumps(timings, ensure_ascii=False))
+    ch_ = scan("content", content)
+    rh_ = scan("reasoning", reasoning)
+    hard = ch_[0] + rh_[0]
+    soft = ch_[1] + rh_[1]
+    print(f"TOTAL STRICT: {hard} / INFO: {soft}")
+    return hard
+
+
+def main(argv):
+    if not argv:
+        print(__doc__, file=sys.stderr)
+        return 2
+    text_mode = False
+    files = []
+    for a in argv:
+        if a == "--text":
+            text_mode = True
+        else:
+            files.append(a)
+    if not files:
+        print(__doc__, file=sys.stderr)
+        return 2
+    hard = 0
+    for path in files:
+        try:
+            if text_mode:
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                print(f"### {path}")
+                h, s = scan("text", text)
+                hard += h
+                print(f"TOTAL STRICT: {h} / INFO: {s}")
+            else:
+                hard += inspect_json(path)
+        except (OSError, ValueError, KeyError, IndexError) as e:
+            print(f"エラー: {path}: {e}", file=sys.stderr)
+            return 2
+    return 1 if hard else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
