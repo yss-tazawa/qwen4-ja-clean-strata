@@ -8,6 +8,8 @@ Qwen4-35B-A3B ja-clean（Skillbridge / satost112）の公式 GGUF と、その H
 - 実行環境の実測: Windows 11、RTX 3060 12GB（メイン計測）／ RTX 2070 SUPER 8GB（8GB 再計測）、i9-9900K、RAM 64GB、Strata control 0.1.82、エンジン 0.1.79
 
 > 本リポジトリは **非公式** です。Skillbridge / satost112、OS-Software、Qwen、Strata の公認ではありません。
+>
+> **Heretic 派生について（重要）**: Heretic は OS-Software による ja-clean の uncensored 派生です。上流モデルカードと同様、**研究・実験（安全性研究、アラインメント研究、レッドチーミングなど）向け**であり、**公開サービスやエンドユーザー向けの運用には使用しないでください**。通常版より安全側の出力制限が弱く、有害・不正確・偏った内容を生成する可能性があります。通常用途では ja-clean 通常版を使用してください。Heretic 固有の品質・安全性評価は本リポジトリでは行っていません。
 
 ## English summary
 
@@ -140,7 +142,7 @@ strata.cmd serve --profile "C:\Strata\models\qwen4-ja-clean-strata\IQ4_XS\iq4xs-
 - PLE テーブル（`ple.gguf`）は各モデルフォルダに同梱しています（上流 GGUF の PLE テーブルと同一のテンソルバイト）
 - 8GB GPU（RTX 2070 SUPER）では expert が RAM/PCIe に落ちるため、3060 12GB より prefill が約 2 倍遅くなります（詳細は上の 8GB 再計測と `docs/benchmarks.md`）
 - 画像入力は profile の `"vision"` セクション（`exe`・`mmproj`・`model`）と引数 `--vision` の両方が必要です（`--vision` は引数なし）
-- Heretic は OS-Software による第三者派生（uncensored）で、Heretic 固有の品質・安全性評価は行っていません
+- Heretic は OS-Software による第三者派生（uncensored）で、**研究・実験向け**です。公開サービスやエンドユーザー向けの運用には使用しないでください。Heretic 固有の品質・安全性評価は行っていません。通常用途では ja-clean 通常版を使用してください
 - エンジンの更新により `q4_lite` の仕様や変換ツールのパスが変わる可能性があります
 - 本パックは非公式の変換・再パッケージであり、元作者・Strata のサポート対象ではありません
 
